@@ -8,17 +8,16 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..agent.extraction import extract_interaction
 from ..agent.llm import LLMNotConfigured
+from ..constants import DEFAULT_INTERACTION_TYPE, DEFAULT_SENTIMENT, VALID_TYPES
 from ..database import get_db
 from ..models import HCP, Interaction
 from ..schemas import InteractionCreate, InteractionOut, InteractionUpdate
 
 router = APIRouter(prefix="/api/interactions", tags=["interactions"])
-
-VALID_TYPES = {"VISIT", "CALL", "EMAIL", "VIRTUAL", "CONFERENCE"}
 
 
 def _to_out(row: Interaction) -> InteractionOut:
@@ -54,7 +53,11 @@ def _safe_extract(raw_notes: str):
 
 @router.get("", response_model=list[InteractionOut])
 def list_interactions(hcp_id: int | None = None, db: Session = Depends(get_db)):
-    stmt = select(Interaction).order_by(Interaction.id.desc())
+    stmt = (
+        select(Interaction)
+        .options(selectinload(Interaction.hcp))  # avoid N+1 when _to_out reads row.hcp.name
+        .order_by(Interaction.id.desc())
+    )
     if hcp_id:
         stmt = stmt.where(Interaction.hcp_id == hcp_id)
     return [_to_out(r) for r in db.scalars(stmt).all()]
@@ -76,12 +79,12 @@ def create_interaction(payload: InteractionCreate, db: Session = Depends(get_db)
 
     # Start from whatever the form supplied.
     fields = {
-        "interaction_type": (payload.interaction_type or "VISIT").upper(),
+        "interaction_type": (payload.interaction_type or DEFAULT_INTERACTION_TYPE).upper(),
         "summary": (payload.summary or "").strip(),
         "key_topics": payload.key_topics or [],
         "products_discussed": payload.products_discussed or [],
         "samples_distributed": [s.model_dump() for s in (payload.samples_distributed or [])],
-        "sentiment": (payload.sentiment or "NEUTRAL").upper(),
+        "sentiment": (payload.sentiment or DEFAULT_SENTIMENT).upper(),
         "outcome": payload.outcome or "",
         "follow_up_needed": bool(payload.follow_up_needed),
     }
@@ -100,7 +103,7 @@ def create_interaction(payload: InteractionCreate, db: Session = Depends(get_db)
             fields["outcome"] = ex.outcome
         if payload.follow_up_needed is None:
             fields["follow_up_needed"] = ex.follow_up_needed
-        if fields["interaction_type"] == "VISIT" and ex.suggested_interaction_type in VALID_TYPES:
+        if fields["interaction_type"] == DEFAULT_INTERACTION_TYPE and ex.suggested_interaction_type in VALID_TYPES:
             fields["interaction_type"] = ex.suggested_interaction_type
 
     row = Interaction(

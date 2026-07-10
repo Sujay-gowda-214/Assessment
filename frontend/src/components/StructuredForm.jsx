@@ -28,7 +28,7 @@ export default function StructuredForm() {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [products, setProducts] = useState('')
   const [sentiment, setSentiment] = useState('')
-  const [followUp, setFollowUp] = useState(false)
+  const [followUp, setFollowUp] = useState('') // '' = let AI infer, 'yes', 'no'
 
   // Selecting a doctor in the sidebar targets them in the form.
   useEffect(() => {
@@ -59,14 +59,16 @@ export default function StructuredForm() {
           .map((s) => s.trim())
           .filter(Boolean)
       if (sentiment) payload.sentiment = sentiment
-      payload.follow_up_needed = followUp
+      // Only send follow_up_needed when explicitly chosen; leaving it "Auto"
+      // omits the field so the backend lets the AI infer it from the notes.
+      if (followUp) payload.follow_up_needed = followUp === 'yes'
     }
     const res = await dispatch(createInteraction(payload))
     if (res.meta.requestStatus === 'fulfilled') {
       setNotes('')
       setProducts('')
       setSentiment('')
-      setFollowUp(false)
+      setFollowUp('')
     }
   }
 
@@ -206,18 +208,17 @@ export default function StructuredForm() {
                 <option value="NEGATIVE">Negative</option>
               </select>
             </div>
-            <div
-              className="field"
-              style={{ marginBottom: 0, display: 'flex', alignItems: 'flex-end' }}
-            >
-              <label className="flex center gap8" style={{ cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={followUp}
-                  onChange={(e) => setFollowUp(e.target.checked)}
-                />
-                Follow-up needed
-              </label>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label className="field-label">Follow-up needed</label>
+              <select
+                className="select"
+                value={followUp}
+                onChange={(e) => setFollowUp(e.target.value)}
+              >
+                <option value="">Auto (AI)</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
             </div>
           </div>
           <div className="panel-hint" style={{ marginTop: 10 }}>

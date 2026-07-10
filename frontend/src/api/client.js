@@ -31,6 +31,10 @@ export const api = {
     request(`/api/interactions/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteInteraction: (id) =>
     request(`/api/interactions/${id}`, { method: 'DELETE' }),
+  listFollowups: (hcpId) =>
+    request(`/api/followups${hcpId ? `?hcp_id=${hcpId}` : ''}`),
+  updateFollowup: (id, payload) =>
+    request(`/api/followups/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   chat: (message, threadId) =>
     request('/api/chat', {
       method: 'POST',

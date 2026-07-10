@@ -19,12 +19,12 @@ from datetime import date, datetime
 
 from langchain_core.tools import tool
 from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 
+from ..constants import DEFAULT_INTERACTION_TYPE, VALID_TYPES
 from ..database import SessionLocal
 from ..models import FollowUp, HCP, Interaction
 from .extraction import extract_interaction
-
-VALID_TYPES = {"VISIT", "CALL", "EMAIL", "VIRTUAL", "CONFERENCE"}
 
 
 # --------------------------------------------------------------------------- #
@@ -114,7 +114,11 @@ def log_interaction(
         extracted = extract_interaction(notes)
         itype = (interaction_type or "").upper()
         if itype not in VALID_TYPES:
-            itype = extracted.suggested_interaction_type if extracted.suggested_interaction_type in VALID_TYPES else "VISIT"
+            itype = (
+                extracted.suggested_interaction_type
+                if extracted.suggested_interaction_type in VALID_TYPES
+                else DEFAULT_INTERACTION_TYPE
+            )
 
         row = Interaction(
             hcp_id=hcp.id,
@@ -224,11 +228,17 @@ def get_hcp_details(hcp_name: str) -> str:
             .limit(3)
         ).all()
 
+        # Count with a COUNT query rather than len(hcp.interactions), which would
+        # load every interaction row into memory just to size the list.
+        total = db.scalar(
+            select(func.count()).select_from(Interaction).where(Interaction.hcp_id == hcp.id)
+        ) or 0
+
         lines = [
             f"👤 {hcp.name} — {hcp.specialty or 'Unknown specialty'} (Segment {hcp.segment})",
             f"   {hcp.institution or '—'}, {hcp.location or '—'}",
             f"   {hcp.email or '—'} | {hcp.phone or '—'}",
-            f"   Total interactions on record: {len(hcp.interactions)}",
+            f"   Total interactions on record: {total}",
         ]
         if recent:
             lines.append("   Recent:")
@@ -258,8 +268,10 @@ def list_interactions(hcp_name: str = "", limit: int = 5, interaction_type: str 
     """
     db = SessionLocal()
     try:
-        stmt = select(Interaction).order_by(
-            Interaction.interaction_date.desc(), Interaction.id.desc()
+        stmt = (
+            select(Interaction)
+            .options(selectinload(Interaction.hcp))  # eager-load for r.hcp.name below
+            .order_by(Interaction.interaction_date.desc(), Interaction.id.desc())
         )
         if hcp_name.strip():
             hcp = _resolve_hcp(db, hcp_name)
@@ -354,11 +366,14 @@ def get_sales_insights(hcp_name: str = "") -> str:
             fu_stmt = fu_stmt.where(FollowUp.hcp_id == hcp.id)
         pending = db.scalar(fu_stmt) or 0
 
+        def _fmt(counter: Counter) -> str:
+            return ", ".join(f"{k} {v}" for k, v in counter.most_common()) or "—"
+
         top_products = ", ".join(f"{p} ({n})" for p, n in products.most_common(3)) or "—"
         return (
             f"📊 Insights {scope} — {len(rows)} interaction(s):\n"
-            f"• By type: {dict(by_type)}\n"
-            f"• Sentiment: {dict(by_sentiment)}\n"
+            f"• By type: {_fmt(by_type)}\n"
+            f"• Sentiment: {_fmt(by_sentiment)}\n"
             f"• Top products: {top_products}\n"
             f"• Pending follow-ups: {pending}"
         )

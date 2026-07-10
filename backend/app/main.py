@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
-from .routers import chat, hcps, interactions
+from .routers import chat, followups, hcps, interactions
 
 
 @asynccontextmanager
@@ -44,4 +44,5 @@ def health() -> dict:
 
 app.include_router(hcps.router)
 app.include_router(interactions.router)
+app.include_router(followups.router)
 app.include_router(chat.router)

@@ -4,6 +4,10 @@ backend/.venv/
 *.py[cod]
 .pytest_cache/
 
+# Local dev database (SQLite) — seeded at runtime, never committed
+*.db
+*.sqlite3
+
 # ---- Secrets / env ----
 .env
 *.local

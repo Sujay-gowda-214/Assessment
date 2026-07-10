@@ -4,12 +4,16 @@ A single POST drives the compiled LangGraph agent. The agent decides which
 tools to call; we return its final natural-language reply plus the list of tools
 it invoked this turn (so the UI can show "🔧 log_interaction" chips).
 """
+import logging
+
 from fastapi import APIRouter, HTTPException
 from langchain_core.messages import HumanMessage
 
 from ..agent.graph import get_agent
 from ..agent.llm import LLMNotConfigured
 from ..schemas import ChatRequest, ChatResponse, ToolInvocation
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["agent"])
 
@@ -26,8 +30,12 @@ def chat(req: ChatRequest):
             {"messages": [HumanMessage(content=req.message)]},
             config={"configurable": {"thread_id": req.thread_id}},
         )
-    except Exception as exc:  # surface model/tool errors cleanly to the UI
-        raise HTTPException(status_code=500, detail=f"Agent error: {exc}")
+    except Exception:  # log full detail server-side, return a safe message
+        logger.exception("Agent invocation failed for thread_id=%s", req.thread_id)
+        raise HTTPException(
+            status_code=500,
+            detail="The assistant hit an unexpected error. Please try again.",
+        )
 
     messages = result["messages"]
 

@@ -5,11 +5,16 @@ interaction record. It is reused by BOTH the LangGraph `log_interaction` tool
 (chat mode) and the REST `POST /api/interactions` endpoint (form mode), so the
 structured form and the conversational agent share one intelligence layer.
 """
+import logging
+
 from pydantic import BaseModel, Field
 
 from ..config import settings
+from ..constants import DEFAULT_INTERACTION_TYPE, DEFAULT_SENTIMENT
 from .llm import get_chat_llm
 from .prompts import EXTRACTION_INSTRUCTION
+
+logger = logging.getLogger(__name__)
 
 
 class SampleDrop(BaseModel):
@@ -47,12 +52,14 @@ def extract_interaction(raw_notes: str) -> ExtractedInteraction:
     try:
         result = structured_llm.invoke(EXTRACTION_INSTRUCTION.format(notes=notes))
         # Normalise enum-ish fields
-        result.sentiment = (result.sentiment or "NEUTRAL").upper()
+        result.sentiment = (result.sentiment or DEFAULT_SENTIMENT).upper()
         result.suggested_interaction_type = (
-            result.suggested_interaction_type or "VISIT"
+            result.suggested_interaction_type or DEFAULT_INTERACTION_TYPE
         ).upper()
         return result
     except Exception:
-        # Graceful degradation: keep the raw notes as the summary.
+        # Graceful degradation: keep the raw notes as the summary — but log it,
+        # so a Groq outage / rate-limit doesn't fail silently as a "clean" record.
+        logger.exception("LLM extraction failed; falling back to raw-notes summary")
         preview = notes if len(notes) <= 240 else notes[:237] + "..."
         return ExtractedInteraction(summary=preview)

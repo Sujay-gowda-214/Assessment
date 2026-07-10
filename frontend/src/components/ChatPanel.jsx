@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { addUserMessage, sendMessage } from '../features/chat/chatSlice'
 import { fetchInteractions } from '../features/interactions/interactionsSlice'
+import { fetchFollowups } from '../features/followups/followupsSlice'
 
 const SUGGESTIONS = [
   'Met Dr. Meera Nair, discussed Cardiozen phase-III data, left 5 samples. She wants an MSL follow-up next week.',
@@ -33,7 +34,9 @@ export default function ChatPanel() {
     if (res.meta.requestStatus === 'fulfilled') {
       const tools = res.payload.tool_calls || []
       if (tools.some((t) => MUTATING_TOOLS.includes(t.name))) {
-        dispatch(fetchInteractions(filterHcpId)) // keep the history panel in sync
+        // keep the history panel + follow-ups in sync with the agent's changes
+        dispatch(fetchInteractions(filterHcpId))
+        dispatch(fetchFollowups(filterHcpId))
       }
     }
   }

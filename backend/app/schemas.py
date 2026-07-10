@@ -110,6 +110,14 @@ class FollowUpOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FollowUpUpdate(BaseModel):
+    """Partial update for a follow-up (e.g. marking it done)."""
+
+    task: str | None = None
+    due_date: date | None = None
+    status: str | None = None
+
+
 # ---------------------------------------------------------------------------
 # Agent chat
 # ---------------------------------------------------------------------------

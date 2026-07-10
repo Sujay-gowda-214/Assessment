@@ -7,6 +7,7 @@ import HistoryPanel from './components/HistoryPanel'
 import { fetchHealth } from './features/meta/metaSlice'
 import { fetchHcps } from './features/hcps/hcpsSlice'
 import { fetchInteractions } from './features/interactions/interactionsSlice'
+import { fetchFollowups } from './features/followups/followupsSlice'
 
 export default function App() {
   const dispatch = useDispatch()
@@ -17,9 +18,10 @@ export default function App() {
     dispatch(fetchHcps())
   }, [dispatch])
 
-  // Re-fetch the interaction feed whenever the sidebar filter changes.
+  // Re-fetch the interaction feed + follow-ups whenever the sidebar filter changes.
   useEffect(() => {
     dispatch(fetchInteractions(filterHcpId))
+    dispatch(fetchFollowups(filterHcpId))
   }, [dispatch, filterHcpId])
 
   return (

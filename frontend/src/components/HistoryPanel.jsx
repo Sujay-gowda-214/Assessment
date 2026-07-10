@@ -4,13 +4,17 @@ import {
   deleteInteraction,
   updateInteraction,
 } from '../features/interactions/interactionsSlice'
+import { updateFollowup } from '../features/followups/followupsSlice'
 import { SentimentBadge, prettyType, formatDate, TYPES, SENTIMENTS, Badge } from '../lib/ui'
 
 export default function HistoryPanel() {
+  const dispatch = useDispatch()
   const items = useSelector((s) => s.interactions.items)
   const hcps = useSelector((s) => s.hcps.items)
   const filterHcpId = useSelector((s) => s.interactions.filterHcpId)
+  const followups = useSelector((s) => s.followups.items)
   const activeHcp = hcps.find((h) => h.id === filterHcpId)
+  const pendingFollowups = followups.filter((f) => f.status === 'PENDING')
 
   return (
     <div className="history-panel">
@@ -21,6 +25,44 @@ export default function HistoryPanel() {
       <div className="panel-hint" style={{ marginTop: -6 }}>
         {activeHcp ? `Filtered · ${activeHcp.name}` : 'Across all HCPs'}
       </div>
+
+      {pendingFollowups.length > 0 && (
+        <div className="card card-pad" style={{ marginTop: 12, marginBottom: 4 }}>
+          <div className="flex between center" style={{ marginBottom: 4 }}>
+            <div className="section-label" style={{ margin: 0 }}>
+              ⚑ Pending Follow-ups
+            </div>
+            <span className="pill">{pendingFollowups.length}</span>
+          </div>
+          {pendingFollowups.map((f) => {
+            const hcp = hcps.find((h) => h.id === f.hcp_id)
+            return (
+              <div
+                key={f.id}
+                className="flex between center"
+                style={{ gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 500 }}>{f.task}</div>
+                  <div className="panel-hint">{hcp ? hcp.name : `HCP #${f.hcp_id}`}</div>
+                </div>
+                <div className="flex center gap8" style={{ flexShrink: 0 }}>
+                  {f.due_date && <span className="ic-date">{formatDate(f.due_date)}</span>}
+                  <button
+                    className="icon-btn"
+                    title="Mark this follow-up done"
+                    onClick={() =>
+                      dispatch(updateFollowup({ id: f.id, payload: { status: 'DONE' } }))
+                    }
+                  >
+                    ✓ Done
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {items.length === 0 && (
         <div className="card card-pad empty">
