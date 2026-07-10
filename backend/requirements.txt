@@ -1,0 +1,23 @@
+# Pinned to the exact versions this project was built & tested against
+# (Python 3.11). Run:  pip install -r requirements.txt
+
+# --- Web framework ---
+fastapi==0.139.0
+uvicorn[standard]==0.50.2
+
+# --- Database ---
+SQLAlchemy==2.0.51
+psycopg2-binary==2.9.12        # PostgreSQL driver (swap for PyMySQL to use MySQL)
+
+# --- Config / validation ---
+pydantic==2.13.4
+pydantic-settings==2.14.2
+python-dotenv==1.2.2
+
+# --- AI agent stack (LangGraph is mandatory for this assignment) ---
+# NB: the `langchain` umbrella package is intentionally omitted — we import only
+# langchain-core / langgraph / langchain-groq, which keeps the Vercel serverless
+# bundle well under the function size limit.
+langgraph==1.2.8
+langchain-core==1.4.8
+langchain-groq==1.1.3          # Groq LLM provider

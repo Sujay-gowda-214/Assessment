@@ -1,0 +1,21 @@
+# ---- Python / backend ----
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---- Secrets / env ----
+.env
+*.local
+
+# ---- Node / frontend ----
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+yarn-error.log*
+
+# ---- OS / editors ----
+.DS_Store
+.vscode/
+.idea/
+*.log
